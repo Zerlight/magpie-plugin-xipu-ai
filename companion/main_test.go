@@ -139,7 +139,12 @@ func fakeCatalog() int {
 
 func tempDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "x")
+	parent := ""
+	if runtime.GOOS != "windows" {
+		// Socket fixtures must fit in sockaddr_un even when TMPDIR is long.
+		parent = "/tmp"
+	}
+	dir, err := os.MkdirTemp(parent, "xipu-")
 	if err != nil {
 		t.Fatal(err)
 	}
