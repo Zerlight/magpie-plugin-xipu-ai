@@ -219,10 +219,12 @@
     const models = modern ? body?.data?.model?.chat?.list : body?.data?.models;
     if (![0, "0"].includes(body.code) || !Array.isArray(models)) throw diagnosticError("The school API returned an invalid model list.", "school_invalid_response", "model_catalog");
     const first = (...values) => values.find(value => typeof value === "string" && value.trim());
-    const rows = [];
+    const rows = [], seen = new Set();
     for (const item of models) {
       const value = typeof item === "string" ? first(item) : first(item?.value, item?.model, item?.id, item?.name);
       if (!value) continue;
+      if (seen.has(value)) throw diagnosticError("The school model list contains a duplicate ID.", "school_invalid_response", "model_catalog", response.status);
+      seen.add(value);
       const row = { value, label: first(item?.label, item?.alias, item?.name, value) };
       if (item?.multimodal === true || item?.multimodal === 1) row.multimodal = true;
       rows.push(row);
@@ -249,7 +251,7 @@
     const reader = response.body.getReader();
     const cancelReader = () => { reader.cancel().catch(() => {}); };
     signal.addEventListener("abort", cancelReader, { once: true });
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
     let buffer = "", data = [], size = 0, finished = false, namedError = false;
 
     function line(value) {
@@ -303,7 +305,8 @@
         }
         const { value, done } = chunk;
         signal.throwIfAborted();
-        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+        try { buffer += done ? decoder.decode() : decoder.decode(value, { stream: true }); }
+        catch { throw diagnosticError("The school stream contained invalid UTF-8.", "school_stream_error", "stream", response.status); }
         consume(done);
         if (done) break;
       }
@@ -513,6 +516,13 @@
         throw Object.assign(new Error(`${operation}: ${error?.message || "The school upload failed."}`), {
           ...errorFields(error), code: "attachment_upload_failed", stage: "attachment_upload", attachment_index: attachmentIndex
         });
+      }
+    }
+    if (files.length) {
+      // Completions select the model through the conversation ID.
+      const current = (await readSessions()).session;
+      if (!sameSessionID(current?.id, session.id) || current.model !== payload.model || unsafeLegacySettings(current)) {
+        throw diagnosticError("The conversation changed during attachment upload.", "school_session_unsafe", "session_read");
       }
     }
     verifyPage();

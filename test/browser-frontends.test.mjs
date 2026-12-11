@@ -116,6 +116,22 @@ for (const f of fixtures) {
     }
   });
 
+  test(f.frontend + " rejects conflicting duplicate model IDs on refresh and before upload", async () => {
+    const calls = [];
+    const page = browser(f, async input => {
+      const path = new URL(input).pathname;
+      calls.push(path);
+      if (path !== f.catalogPath) wrong();
+      return Response.json(f.catalog([f.row, { id: "model-b", multimodal: false }]));
+    });
+    for (const op of ["models", "chat"]) {
+      const events = await page.job(op, { images: [{ name: "fixture.png", mime: "image/png", data: "iVBORw0KGgo=" }] }).done;
+      assert.equal(events.at(-1).code, "school_invalid_response");
+      assert.equal(events.at(-1).stage, "model_catalog");
+    }
+    assert.deepEqual(calls, [f.catalogPath, f.catalogPath]);
+  });
+
   test(f.frontend + " waits for its own login and refuses a different origin or a login route", async () => {
     for (const opts of [
       { state: fixtures.find(other => other !== f).state },
@@ -486,6 +502,49 @@ for (const f of fixtures) {
       if (code === "school_rejected") assert.equal(events[2].school_code, body.code);
     }
     assert.equal(sends, 3);
+  });
+
+  test(f.frontend + " preserves split UTF-8 and rejects corrupt SSE text", async () => {
+    for (const byte of [0xa9, 0xff]) {
+      const routes = sessionRoutes(f, []);
+      const page = browser(f, async (input, opts) => {
+        const path = new URL(input).pathname;
+        if (path !== f.sendPath) return routes(path, opts);
+        return new Response(new ReadableStream({ start(controller) {
+          controller.enqueue(Buffer.concat([Buffer.from('data: {"type":"string","data":"'), Buffer.of(0xc3)]));
+          controller.enqueue(Buffer.concat([Buffer.of(byte), Buffer.from('"}\n\ndata: [DONE]\n\n')]));
+          controller.close();
+        } }), { headers: { "Content-Type": "text/event-stream" } });
+      });
+      const events = await page.job().done;
+      if (byte === 0xa9) {
+        assert.equal(events[1].event.data, "é");
+        assert.equal(events.at(-1).message, undefined);
+      } else {
+        assert.equal(events.at(-1).code, "school_stream_error");
+        assert.ok(!events.some(event => event.kind === "event"));
+      }
+    }
+  });
+
+  test(f.frontend + " blocks generation if the dedicated conversation changes during upload", async () => {
+    for (const change of [{ model: "model-a" }, { id: "replacement" }, ...(f.frontend === "v3" ? [{ contextCount: 1 }] : [])]) {
+      const rows = [], routes = sessionRoutes(f, rows);
+      let sends = 0;
+      const page = browser(f, async (input, opts) => {
+        const path = new URL(input).pathname;
+        if (path === "/jmapi/api/common/upload") {
+          Object.assign(rows[0], change);
+          return ok({ file_url: "https://assets.example/fixture.png" });
+        }
+        if (path === f.sendPath) { sends++; return sse({}); }
+        return routes(path, opts) ?? wrong();
+      });
+      const events = await page.job("chat", { images: [{ name: "fixture.png", mime: "image/png", data: "iVBORw0KGgo=" }] }).done;
+      assert.equal(sends, 0);
+      assert.equal(events.at(-1).code, "school_session_unsafe");
+      for (const [key, value] of Object.entries(change)) assert.equal(rows[0][key], value);
+    }
   });
 
   test(f.frontend + " stops before sending when the signed-in identity changes after a read", async () => {

@@ -104,7 +104,8 @@ test('legacy Vue send displays and streams the same reply, forwards one verified
   assert.equal(f.events[1].event.data, 'fixture reply');
   assert.match(f.state().visible, /fixture reply/);
   assert.equal(f.state().sends, 1);
-  assert.deepEqual(f.calls.map(call => call.path), ['/jmapi/api/chat/config', '/jmapi/api/chat/session', '/jmapi/api/common/upload', '/jmapi/api/chat/completions']);
+  assert.deepEqual(f.calls.map(call => call.path), ['/jmapi/api/chat/config', '/jmapi/api/chat/session', '/jmapi/api/common/upload',
+    '/jmapi/api/chat/session', '/jmapi/api/chat/completions']);
   const options = f.calls.at(-1).options;
   assert.deepEqual(JSON.parse(options.body), { text: payload.text, files: ['https://example.invalid/fixture.png'], online: 1, thinking: 'high', sessionId: 5, lang: 'en', responseId: null });
   assert.equal(options.redirect, 'manual');
