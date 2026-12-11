@@ -198,6 +198,10 @@ func (settings pluginSettings) run(parent context.Context, worker []string, dir,
 
 	lines := bufio.NewScanner(out)
 	lines.Buffer(make([]byte, 4096), 8<<20)
+	// Only a newline finishes a worker frame. EOF cannot establish a live session.
+	lines.Split(func(data []byte, _ bool) (int, []byte, error) {
+		return bufio.ScanLines(data, false)
+	})
 	ready, err := readReady(lines)
 	if err != nil {
 		return err

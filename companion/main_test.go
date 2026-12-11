@@ -70,6 +70,12 @@ func fakeCatalog() int {
 		fmt.Println(`{"error":"Sign-in window closed."}`)
 		return 1
 	}
+	if os.Getenv("TEST_CATALOG_EOF") == "1" {
+		fmt.Print(`{"ready":true,"models":[{"id":"test","name":"Test Model"}]}`)
+		os.Stdout.Close()
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return 0
+	}
 	fmt.Println(`{"ready":true,"models":[{"id":"test","name":"Test Model"},{"id":"vision","name":"Vision","multimodal":true}]}`)
 	if os.Getenv("TEST_STALLED_WORKER") == "1" {
 		time.Sleep(30 * time.Second)
@@ -115,6 +121,10 @@ func fakeCatalog() int {
 				emit(`"kind":"error","code":"school_auth_required","stage":"authentication","message":"Sign in again."`)
 				fmt.Println(`{"expired":true}`)
 				continue
+			case "truncated":
+				emit(`"kind":"event","event":{"type":"string","data":"partial"}`)
+				fmt.Printf(`{"type":"evt","evt":{"job":%q,"kind":"done"}}`, msg.Job)
+				return 0
 			case "exit":
 				return 0
 			case "hold", "expire":
@@ -318,6 +328,7 @@ func TestTerminalEvents(t *testing.T) {
 	}{
 		{"auth", 502, []string{"school_auth_required", "Sign in again."}},
 		{"expire", 200, []string{`"content":"partial"`, "event: error", "school_auth_required", "data: [DONE]"}},
+		{"truncated", 200, []string{`"content":"partial"`, "event: error", "school_tab_disconnected"}},
 		{"exit", 503, []string{"school_tab_disconnected"}},
 	} {
 		t.Run(tc.message, func(t *testing.T) {
@@ -359,18 +370,31 @@ func TestStopDuringStream(t *testing.T) {
 	}
 }
 
+func TestSignInRejectsUnterminatedReady(t *testing.T) {
+	t.Setenv("TEST_CATALOG_EOF", "1")
+	checkRejectedSignIn(t, "Catalog stopped before returning a valid sign-in result")
+}
+
 func TestRejectedSignIn(t *testing.T) {
 	t.Setenv("TEST_CATALOG_REJECT", "1")
+	checkRejectedSignIn(t, "School sign-in failed before the model list was ready.")
+}
+
+func checkRejectedSignIn(t *testing.T, want string) {
+	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(tempDir(t), "cache")
-	r, w := io.Pipe()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer r.Close()
 	defer w.Close()
 	err = run(t.Context(), []string{exe}, dir, profile, "modern", w, time.Hour)
-	if err == nil || err.Error() != "School sign-in failed before the model list was ready." {
+	if err == nil || err.Error() != want {
 		t.Fatalf("sign-in error: %v", err)
 	}
 	if _, err = os.Stat(dir); !os.IsNotExist(err) {
