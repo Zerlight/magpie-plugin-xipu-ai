@@ -98,6 +98,13 @@ async function tryProvider(root) {
     const fromRequest = await fetch(input);
     assert.equal(fromRequest.status, 200);
     assert.equal((await fromRequest.json()).output[0].content[0].text, 'fixture reply');
+    const bytes = new TextEncoder().encode(JSON.stringify({ model: 'fixture', input: 'fixture' }));
+    const padded = Uint8Array.of(0, ...bytes, 0);
+    for (const body of [bytes.buffer, new DataView(padded.buffer, 1, bytes.length), new Blob([bytes])]) {
+      const response = await fetch(base + '/responses', { method: 'POST', body });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).output[0].content[0].text, 'fixture reply');
+    }
 
     const complete = await responses('fixture', { stream: true });
     assert.match(complete.headers.get('content-type'), /text\/event-stream/);
@@ -198,6 +205,18 @@ async function replacementChecks(root, first, profiles, bridgeRequest, sessionSo
     assert.throws(() => process.kill(candidate.pid, 0), { code: 'ESRCH' });
     assert.equal((await health(migrated.key)).ok, true);
     assert.deepEqual((await readdir(registry)).sort(), [migrated.key, 'login.lock', '.pending-fixture'].sort());
+
+    // An interrupted login can leave an extra record alongside Magpie's working account.
+    const extra = join(registry, refusing);
+    await copyFile(join(registry, migrated.key), extra);
+    try {
+      const retry = await login({ XIPU_FIXTURE_HOST_KEY: migrated.key });
+      assert.equal(retry.type, 'failed');
+      assert.match(retry.error, /retirement/);
+      assert.equal((await health(migrated.key)).ok, true);
+    } finally {
+      await rm(extra, { force: true });
+    }
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

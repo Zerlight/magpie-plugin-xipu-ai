@@ -180,6 +180,9 @@ export async function bridgeRequest(profile, path, { method = 'GET', body, signa
   const socketPath = cache === temporarySocket ? shortSocket(profile)
     : sessionSocket(profile, process.platform, homedir(), cache === undefined ? process.env : { XDG_CACHE_HOME: cache });
   if (cache !== undefined && process.platform === 'linux') await verifyLinuxEndpoint(socketPath);
+  // Normalize Fetch bodies that http.request cannot write directly, before opening the socket.
+  const upload = body != null && typeof body !== 'string' && !(body instanceof Uint8Array)
+    ? Readable.fromWeb(new Response(body).body) : null;
   return new Promise((resolve, reject) => {
     const request = http.request({ socketPath, path, method, signal, agent: false,
       headers: { host: 'localhost', authorization: 'Bearer ' + profile, 'content-type': 'application/json' }
@@ -201,11 +204,11 @@ export async function bridgeRequest(profile, path, { method = 'GET', body, signa
         probe.once('error', cause => resolve(cause.code === 'ENOENT' || cause.code === 'ECONNREFUSED'));
       }).catch(() => false);
       if (missing || error.code === 'ENOENT' || error.code === 'ECONNREFUSED') reject(Object.assign(new Error(signInMessage), { signIn: 'expired' }));
-      else if (cache !== undefined && error.message?.includes(profile)) reject(Object.assign(new Error('Could not reach the private XIPU session endpoint.'), { code: error.code }));
+      else if (error.message?.includes(profile)) reject(Object.assign(new Error('Could not reach the private XIPU session endpoint.'), { code: error.code }));
       else reject(error);
     });
-    if (body instanceof ReadableStream) {
-      pipeline(Readable.fromWeb(body), request, error => { if (error) reject(error); });
+    if (upload) {
+      pipeline(upload, request, error => { if (error) reject(error); });
     } else {
       request.end(body);
     }

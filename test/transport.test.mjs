@@ -1,12 +1,26 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
+import http from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, parse } from 'node:path';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import plugin from '../index.mjs';
 import { requireSession, sessionSocket, signIn } from '../transport.mjs';
 
 const profile = '141baa58-2855-4aed-a6ba-3a2a8f34b41b';
+
+test('socket errors preserve the error code without exposing the session identifier', async t => {
+  t.mock.method(http, 'request', () => {
+    const request = new PassThrough();
+    queueMicrotask(() => request.destroy(Object.assign(new Error('connect EACCES ' + profile + '.sock'), { code: 'EACCES' })));
+    return request;
+  });
+  const hooks = await plugin();
+  const auth = { type: 'api', key: profile, metadata: { signedInAt: String(Date.now()) } };
+  await assert.rejects(hooks.provider.models({}, { auth }), error =>
+    error.code === 'EACCES' && !error.message.includes(profile));
+});
 
 test('sign-in identifies a companion launch rejected before a child exists', async t => {
   const spawn = t.mock.method(childProcess, 'spawn', () => {

@@ -40,6 +40,7 @@ export async function replaceSession(frontend, signal, predecessor) {
     const previous = new Map();
     const host = await predecessor();
     if (isProfile(host?.key)) previous.set(host.key, process.platform === 'linux' ? host.metadata?.linuxCache : undefined);
+    let incumbent;
     for (const entry of (await readdir(dir)).filter(isProfile)) {
       try {
         const path = join(dir, entry);
@@ -47,8 +48,14 @@ export async function replaceSession(frontend, signal, predecessor) {
         if (!st.isFile() || st.size > 16384) throw new Error();
         const record = JSON.parse(await readFile(path, 'utf8'));
         if (record.platform !== process.platform || (process.platform === 'linux' && !isLinuxCache(record.cache))) throw new Error();
-        previous.set(entry, record.cache);
+        if (entry === host?.key) incumbent = record;
+        else previous.set(entry, record.cache);
       } catch { throw new Error('Could not read a valid private XIPU session record.'); }
+    }
+    // Keep the registered Magpie account alive if an abandoned login refuses retirement.
+    if (incumbent) {
+      previous.delete(host.key);
+      previous.set(host.key, incumbent.cache);
     }
     if (process.platform === 'linux' && previous.has(host?.key) && previous.get(host.key) === undefined) {
       const cache = await legacyLinuxCache(host.key);
