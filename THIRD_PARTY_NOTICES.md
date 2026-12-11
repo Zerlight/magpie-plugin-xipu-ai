@@ -2,6 +2,8 @@
 
 This project adapts the chat bridge and frontend adapters from [XIPU AI OpenAI Proxy](https://github.com/Zerlight/XIPU-AI-openai-proxy), distributed under [CC0 1.0](LICENSE).
 
+The provider icon uses the XIPU and 君谋 lettering from the [XIPU AI frontend header](https://tosai.xjtlu.edu.cn/jm2026/assets/assets/index-DzX3YLiY.js), cropped for a square display. The artwork belongs to its respective rights holders and is outside this project's CC0 dedication.
+
 | Dependency | Purpose | License |
 | --- | --- | --- |
 | [santhosh-tekuri/jsonschema](https://github.com/santhosh-tekuri/jsonschema) | JSON Schema compilation and validation | [Apache-2.0](licenses/jsonschema.txt) |

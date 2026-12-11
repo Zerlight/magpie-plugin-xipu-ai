@@ -7,6 +7,13 @@ import test from "node:test";
 import plugin from "./index.mjs";
 
 const script = await readFile(new URL("./catalog.js", import.meta.url), "utf8");
+
+test("Magpie can display the bundled provider icon offline", async () => {
+  const pkg = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
+  const svg = await readFile(new URL("./assets/xipu-ai.svg", import.meta.url), "utf8");
+  assert.equal(pkg.magpie.icon, "data:image/svg+xml;base64," + Buffer.from(svg.replaceAll("\r\n", "\n")).toString("base64"));
+});
+
 function catalog(host, token, fetch) {
   const state = { [btoa("__XP_JM_USER__")]: { data: { token } } };
   return vm.runInNewContext(script + "()", {
