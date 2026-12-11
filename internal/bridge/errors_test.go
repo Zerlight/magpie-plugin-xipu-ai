@@ -146,7 +146,13 @@ func TestSchoolErrorMetadataValidation(t *testing.T) {
 }
 
 func TestLocalValidationReportsKnownParameters(t *testing.T) {
+	const chatCall = `{"model":"model-a","messages":[{"role":"assistant","content":null,"tool_calls":[{"type":"function","id":"a","function":{"name":"ping","arguments":"{}"}}]},{"role":"tool","tool_call_id":"a"`
+	const responseCall = `{"model":"model-a","input":[{"type":"function_call","name":"ping","arguments":"{}","call_id":"a"},{"type":"function_call_output","call_id":"a"`
 	for _, item := range []struct{ endpoint, body, param string }{
+		{"chat/completions", chatCall + `}]}`, "messages[1].content"},
+		{"chat/completions", chatCall + `,"content":null}]}`, "messages[1].content"},
+		{"responses", responseCall + `}]}`, "input[1].output"},
+		{"responses", responseCall + `,"output":null}]}`, "input[1].output"},
 		{"chat/completions", `{`, "body"},
 		{"chat/completions", `{"messages":[]}`, "messages"},
 		{"chat/completions", `{"temperature":0}`, "temperature"},

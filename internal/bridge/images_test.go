@@ -67,6 +67,7 @@ func TestImageDataURLsValidateActualRaster(t *testing.T) {
 		imageDataURL("image/jpeg", pngData), imageDataURL("image/svg+xml", []byte("<svg/>")),
 		imageDataURL("image/webp", []byte("RIFF0000WEBPVP8 ")), imageDataURL("image/png", []byte("not an image")),
 		"data:image/png,not-base64", "data:image/png;base64,???", "data:image/png;base64,",
+		imageDataURL("image/png", pngData) + "\r\n",
 		"data:image/png;base64," + strings.Repeat("A", base64.StdEncoding.EncodedLen(MaxImageBytes)+4),
 	} {
 		if _, err := resolveImage(context.Background(), invalid); err == nil {

@@ -260,9 +260,6 @@ func responseMessages(input json.RawMessage, instructions string, names response
 			if err := decodeObject(raw, &item, "type", "id", "status", "call_id", "output"); err != nil {
 				return nil, err
 			}
-			if len(item.Output) == 0 {
-				return nil, errors.New("Function output is required")
-			}
 			messages = append(messages, message{Role: "tool", ToolCallID: item.CallID, Content: item.Output, contentPath: fmt.Sprintf("input[%d].output", index)})
 		default:
 			return nil, errors.New("Unsupported Responses input item type")

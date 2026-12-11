@@ -207,6 +207,9 @@ func renderTranscript(messages []message, omitHistoricalImages bool, attachmentL
 		if contentPath == "" {
 			contentPath = fmt.Sprintf("messages[%d].content", index)
 		}
+		if role == "tool" && (len(item.Content) == 0 || string(item.Content) == "null") {
+			return "", nil, atParameter(errors.New("Function output is required"), contentPath)
+		}
 		text, err := renderContentParts(item.Content, &attachments, index < omitBefore, attachmentLimit, contentPath)
 		if err != nil {
 			return "", nil, err

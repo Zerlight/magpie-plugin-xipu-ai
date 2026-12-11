@@ -53,6 +53,9 @@ func resolveImageWithClient(ctx context.Context, rawURL string, client *http.Cli
 		if len(encoded) > base64.StdEncoding.EncodedLen(MaxImageBytes) {
 			return imageAttachment{}, errors.New("image exceeds 10 MiB")
 		}
+		if strings.ContainsAny(encoded, "\r\n") {
+			return imageAttachment{}, errors.New("image data URL must use base64 without line breaks")
+		}
 		var err error
 		data, err = base64.StdEncoding.Strict().DecodeString(encoded)
 		if err != nil {

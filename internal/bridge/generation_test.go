@@ -345,6 +345,10 @@ func assertTokenLimitsNotForwarded(t *testing.T, job map[string]any) {
 
 func TestToolHistoryRequiresMatchingUnambiguousResults(t *testing.T) {
 	call := toolCall{ID: "call_synthetic", Type: "function", Function: functionCall{Name: "weather", Arguments: `{"city":"A"}`}}
+	text, err := transcript([]message{{Role: "assistant", ToolCalls: []toolCall{call}}, {Role: "tool", ToolCallID: call.ID, Content: json.RawMessage(`""`)}})
+	if err != nil || !strings.Contains(text, `"output":""`) {
+		t.Fatalf("Explicit empty result lost: %q, %v", text, err)
+	}
 	cases := [][]message{
 		{{Role: "tool", ToolCallID: "unknown", Content: json.RawMessage(`"answer"`)}},
 		{{Role: "assistant", ToolCalls: []toolCall{call}}},
