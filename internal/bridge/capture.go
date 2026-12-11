@@ -60,12 +60,14 @@ func (capture *requestCapture) write(configDir string) error {
 		return os.ErrNotExist
 	}
 	dir := filepath.Join(configDir, "debug")
-	info, err := os.Lstat(dir)
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
-		return os.ErrInvalid
+	for _, candidate := range []string{configDir, dir} {
+		info, err := os.Lstat(candidate)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if err == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
+			return os.ErrInvalid
+		}
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err

@@ -173,22 +173,21 @@ func TestCaptureRefusesSymlinkDirectoryAndFile(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks require special privileges on Windows")
 	}
-	for _, linkDir := range []bool{false, true} {
-		dir := t.TempDir()
+	for _, relative := range []string{".", "debug", filepath.Join("debug", "latest.json")} {
+		dir := filepath.Join(t.TempDir(), "settings")
 		destination := t.TempDir()
-		link := filepath.Join(dir, "debug")
-		if !linkDir {
-			if err := os.Mkdir(link, 0700); err != nil {
-				t.Fatal(err)
-			}
-			link = filepath.Join(link, "latest.json")
+		link := filepath.Join(dir, relative)
+		if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if filepath.Base(link) == "latest.json" {
 			destination = filepath.Join(destination, "outside.json")
 		}
 		if err := os.Symlink(destination, link); err != nil {
 			t.Fatal(err)
 		}
 		if err := (&requestCapture{}).write(dir); err == nil {
-			t.Fatal("capture followed a symlink")
+			t.Fatalf("capture followed a symlink at %s", link)
 		}
 	}
 }
