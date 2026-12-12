@@ -1,6 +1,6 @@
 {
   "name": "magpie-plugin-xipu-ai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Stream XIPU AI chat through an authenticated local browser session in Magpie.",
   "license": "CC0-1.0",
