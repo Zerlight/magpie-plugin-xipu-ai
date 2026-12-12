@@ -7,11 +7,7 @@ permissions:
 
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v5
@@ -23,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Cross-build the other desktop architecture
+      - name: Cross-build the other Mac architecture
         shell: bash
         run: |
           if [[ "$(go env GOARCH)" == amd64 ]]; then
@@ -34,28 +30,14 @@ jobs:
             swift_arch=x86_64
           fi
           CGO_ENABLED=0 GOARCH="$arch" go build -o "$RUNNER_TEMP/companion-$arch" ./companion
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            xcrun --sdk macosx swiftc -target "${swift_arch}-apple-macosx14.0" WebSession.swift -o "$RUNNER_TEMP/Catalog-$arch"
-          fi
+          /usr/bin/xcrun --sdk macosx swiftc -target "${swift_arch}-apple-macosx14.0" WebSession.swift -o "$RUNNER_TEMP/Catalog-$arch"
       - run: go vet ./...
-      - if: runner.os != 'Linux'
-        run: npx --no-install playwright-core install chromium
+      - run: npx --no-install playwright-core install chromium
       - name: Select Chromium for offline browser tests
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            echo "XIPU_CHROMIUM_EXECUTABLE_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-            command -v google-chrome >/dev/null
-          else
-            node --input-type=module -e "import {chromium} from 'playwright-core'; import {appendFileSync} from 'node:fs'; appendFileSync(process.env.GITHUB_ENV, 'XIPU_CHROMIUM_EXECUTABLE_PATH=' + chromium.executablePath() + '\n')"
-          fi
-      - name: Run tests with a virtual Linux display
-        if: runner.os == 'Linux'
-        env:
-          XIPU_CHROMIUM_TEST_HEADED: '1'
-        run: xvfb-run -a npm test
+          node --input-type=module -e "import {chromium} from 'playwright-core'; import {appendFileSync} from 'node:fs'; appendFileSync(process.env.GITHUB_ENV, 'XIPU_CHROMIUM_EXECUTABLE_PATH=' + chromium.executablePath() + '\n')"
       - name: Run tests with a desktop browser
-        if: runner.os != 'Linux'
         env:
           XIPU_CHROMIUM_TEST_HEADED: '1'
         run: npm test

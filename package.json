@@ -1,8 +1,8 @@
 {
   "name": "magpie-plugin-xipu-ai",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
-  "description": "Stream XIPU AI chat through an authenticated local browser session in Magpie.",
+  "description": "Stream XIPU AI chat in Magpie through system WebKit. Requires macOS 14 or later.",
   "license": "CC0-1.0",
   "type": "module",
   "main": "./index.mjs",
@@ -10,9 +10,7 @@
     "node": ">=22"
   },
   "os": [
-    "darwin",
-    "linux",
-    "win32"
+    "darwin"
   ],
   "magpie": {
     "name": "XIPU AI",

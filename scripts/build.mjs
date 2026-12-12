@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const os = process.platform;
-if (!['darwin', 'linux', 'win32'].includes(os)) throw new Error('The XIPU plugin supports macOS, Linux and Windows.');
+if (!['darwin', 'linux', 'win32'].includes(os)) throw new Error('Unsupported build platform: ' + os);
 const build = join(root, '.build');
 mkdirSync(build, { recursive: true });
 const staging = mkdtempSync(join(build, 'build-'));
